@@ -27,7 +27,7 @@ class Friend {
     `;
     try {
       const result = await pool.query(query, [userId]);
-      return result.rows;
+      return {friends: result.rows };//返回包装后的对象
     } catch (err) {
       console.error('Error fetching friends:', err);
       throw err;
