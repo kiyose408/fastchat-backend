@@ -23,7 +23,8 @@ CREATE TABLE IF NOT EXISTS friends (
   id SERIAL PRIMARY KEY,
   user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
   friend_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
-  status VARCHAR(20) DEFAULT 'pending', -- 'pending', 'accepted', 'rejected'
+  status VARCHAR(20) DEFAULT 'pending',
+  note TEXT,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   UNIQUE(user_id, friend_id) 
 );

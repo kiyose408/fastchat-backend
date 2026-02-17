@@ -2,15 +2,14 @@
 const pool = require('../config/db');
 
 class Friend {
-  static async addFriend(userId, friendId) {
-    // 假设有一个 friends 表，结构类似于 (user_id, friend_id, status, created_at)
+  static async addFriend(userId, friendId, note = '') {
     const query = `
-      INSERT INTO friends (user_id, friend_id, status, created_at)
-      VALUES ($1, $2, 'pending', NOW())
-      RETURNING user_id, friend_id, status, created_at
+      INSERT INTO friends (user_id, friend_id, status, note, created_at)
+      VALUES ($1, $2, 'pending', $3, NOW())
+      RETURNING user_id, friend_id, status, note, created_at
     `;
     try {
-      const result = await pool.query(query, [userId, friendId]);
+      const result = await pool.query(query, [userId, friendId, note]);
       return result.rows[0];
     } catch (err) {
       console.error('Error adding friend:', err);
@@ -27,7 +26,7 @@ class Friend {
     `;
     try {
       const result = await pool.query(query, [userId]);
-      return {friends: result.rows };//返回包装后的对象
+      return {friends: result.rows };
     } catch (err) {
       console.error('Error fetching friends:', err);
       throw err;
@@ -36,7 +35,7 @@ class Friend {
 
   static async getPendingRequests(userId) {
     const query = `
-      SELECT f.user_id, u.username, u.email
+      SELECT f.user_id, f.note, u.username, u.email
       FROM friends f
       JOIN users u ON f.user_id = u.id
       WHERE f.friend_id = $1 AND f.status = 'pending'
@@ -51,17 +50,131 @@ class Friend {
   }
 
   static async acceptRequest(userId, requesterId) {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      
+      const updateQuery = `
+        UPDATE friends
+        SET status = 'accepted'
+        WHERE user_id = $1 AND friend_id = $2 AND status = 'pending'
+        RETURNING *
+      `;
+      const updateResult = await client.query(updateQuery, [requesterId, userId]);
+      
+      if (updateResult.rows.length === 0) {
+        await client.query('ROLLBACK');
+        return null;
+      }
+      
+      const insertQuery = `
+        INSERT INTO friends (user_id, friend_id, status, created_at)
+        VALUES ($1, $2, 'accepted', NOW())
+        ON CONFLICT (user_id, friend_id) DO NOTHING
+        RETURNING *
+      `;
+      await client.query(insertQuery, [userId, requesterId]);
+      
+      await client.query('COMMIT');
+      return updateResult.rows[0];
+    } catch (err) {
+      await client.query('ROLLBACK');
+      console.error('Error accepting friend request:', err);
+      throw err;
+    } finally {
+      client.release();
+    }
+  }
+  
+  static async rejectRequest(userId, requesterId) {
     const query = `
-      UPDATE friends
-      SET status = 'accepted'
+      DELETE FROM friends
       WHERE user_id = $1 AND friend_id = $2 AND status = 'pending'
       RETURNING *
     `;
     try {
-      const result = await pool.query(query, [requesterId, userId]); // 注意参数顺序
-      return result.rows[0];
+      const result = await pool.query(query, [requesterId, userId]);
+      return result.rows[0] || null;
     } catch (err) {
-      console.error('Error accepting friend request:', err);
+      console.error('Error rejecting friend request:', err);
+      throw err;
+    }
+  }
+  
+  static async checkFriendship(userId, friendId) {
+    const query = `
+      SELECT status FROM friends
+      WHERE (user_id = $1 AND friend_id = $2)
+         OR (user_id = $2 AND friend_id = $1)
+    `;
+    try {
+      const result = await pool.query(query, [userId, friendId]);
+      return result.rows[0] || null;
+    } catch (err) {
+      console.error('Error checking friendship:', err);
+      throw err;
+    }
+  }
+  
+  static async checkPendingRequest(userId, friendId) {
+    const query = `
+      SELECT * FROM friends
+      WHERE user_id = $1 AND friend_id = $2 AND status = 'pending'
+    `;
+    try {
+      const result = await pool.query(query, [userId, friendId]);
+      return result.rows[0] || null;
+    } catch (err) {
+      console.error('Error checking pending request:', err);
+      throw err;
+    }
+  }
+  
+  static async deleteFriend(userId, friendId) {
+    const query = `
+      DELETE FROM friends
+      WHERE ((user_id = $1 AND friend_id = $2)
+         OR (user_id = $2 AND friend_id = $1))
+         AND status = 'accepted'
+      RETURNING *
+    `;
+    try {
+      const result = await pool.query(query, [userId, friendId]);
+      return result.rows.length > 0;
+    } catch (err) {
+      console.error('Error deleting friend:', err);
+      throw err;
+    }
+  }
+  
+  static async updateFriendNote(userId, friendId, note) {
+    const query = `
+      UPDATE friends
+      SET note = $3
+      WHERE user_id = $1 AND friend_id = $2 AND status = 'accepted'
+      RETURNING *
+    `;
+    try {
+      const result = await pool.query(query, [userId, friendId, note]);
+      return result.rows[0] || null;
+    } catch (err) {
+      console.error('Error updating friend note:', err);
+      throw err;
+    }
+  }
+  
+  static async getFriendInfo(userId, friendId) {
+    const query = `
+      SELECT f.friend_id, f.note, u.username, u.email, u.created_at
+      FROM friends f
+      JOIN users u ON f.friend_id = u.id
+      WHERE f.user_id = $1 AND f.friend_id = $2 AND f.status = 'accepted'
+    `;
+    try {
+      const result = await pool.query(query, [userId, friendId]);
+      return result.rows[0] || null;
+    } catch (err) {
+      console.error('Error getting friend info:', err);
       throw err;
     }
   }

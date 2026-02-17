@@ -27,4 +27,24 @@ router.get('/conversation/:recipientId', authenticateToken, async (req, res) => 
   }
 });
 
+// 发送消息
+router.post('/send', authenticateToken, async (req, res) => {
+  const { recipientId, content } = req.body;
+  
+  if (!recipientId || !content || content.trim().length === 0) {
+    return res.status(400).json({ message: 'Recipient ID and content are required.' });
+  }
+  
+  try {
+    const message = await Message.create(req.user.userId, recipientId, content.trim());
+    res.status(201).json({ 
+      message: 'Message sent successfully.',
+      data: message 
+    });
+  } catch (err) {
+    console.error('Error sending message:', err);
+    res.status(500).json({ message: 'Internal server error.' });
+  }
+});
+
 module.exports = router;

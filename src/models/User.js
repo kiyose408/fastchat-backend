@@ -56,6 +56,21 @@ class User {
   static async comparePassword(inputPassword, storedHash) {
     return await bcrypt.compare(inputPassword, storedHash);
   }
+
+  static async search(query) {
+    const searchQuery = `
+      SELECT id, username, email FROM users 
+      WHERE username ILIKE $1 OR email ILIKE $1
+      LIMIT 10
+    `;
+    try {
+      const result = await pool.query(searchQuery, [`%${query}%`]);
+      return result.rows;
+    } catch (err) {
+      console.error('Error searching users:', err);
+      throw err;
+    }
+  }
 }
 
 module.exports = User;
