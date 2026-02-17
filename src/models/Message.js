@@ -2,14 +2,14 @@
 const pool = require('../config/db');
 
 class Message {
-  static async create(senderId, recipientId, content) {
+  static async create(senderId, recipientId, content, messageType = 'text', fileUrl = null, fileName = null) {
     const query = `
-      INSERT INTO messages (sender_id, recipient_id, content, created_at)
-      VALUES ($1, $2, $3, NOW())
-      RETURNING id, sender_id, recipient_id, content, created_at
+      INSERT INTO messages (sender_id, recipient_id, content, message_type, file_url, file_name, created_at)
+      VALUES ($1, $2, $3, $4, $5, $6, NOW())
+      RETURNING id, sender_id, recipient_id, content, message_type, file_url, file_name, created_at
     `;
     try {
-      const result = await pool.query(query, [senderId, recipientId, content]);
+      const result = await pool.query(query, [senderId, recipientId, content, messageType, fileUrl, fileName]);
       return result.rows[0];
     } catch (err) {
       console.error('Error creating message:', err);
@@ -19,37 +19,34 @@ class Message {
 
   static async findByUserId(userId) {
     const query = `
-      SELECT m.id, m.sender_id, m.recipient_id, m.content, m.created_at,
-             u.username as sender_username
-      FROM messages m
-      JOIN users u ON m.sender_id = u.id
-      WHERE m.sender_id = $1 OR m.recipient_id = $1
-      ORDER BY m.created_at ASC
+      SELECT DISTINCT ON (LEAST(sender_id, recipient_id), GREATEST(sender_id, recipient_id))
+        id, sender_id, recipient_id, content, message_type, file_url, file_name, created_at
+      FROM messages
+      WHERE sender_id = $1 OR recipient_id = $1
+      ORDER BY LEAST(sender_id, recipient_id), GREATEST(sender_id, recipient_id), created_at DESC
     `;
     try {
       const result = await pool.query(query, [userId]);
       return result.rows;
     } catch (err) {
-      console.error('Error fetching messages:', err);
+      console.error('Error finding messages:', err);
       throw err;
     }
   }
 
-  static async findConversation(senderId, recipientId) {
+  static async findConversation(userId1, userId2) {
     const query = `
-      SELECT m.id, m.sender_id, m.recipient_id, m.content, m.created_at,
-             u.username as sender_username
-      FROM messages m
-      JOIN users u ON m.sender_id = u.id
-      WHERE (m.sender_id = $1 AND m.recipient_id = $2)
-         OR (m.sender_id = $2 AND m.recipient_id = $1)
-      ORDER BY m.created_at ASC
+      SELECT id, sender_id, recipient_id, content, message_type, file_url, file_name, created_at
+      FROM messages
+      WHERE (sender_id = $1 AND recipient_id = $2)
+         OR (sender_id = $2 AND recipient_id = $1)
+      ORDER BY created_at ASC
     `;
     try {
-      const result = await pool.query(query, [senderId, recipientId]);
+      const result = await pool.query(query, [userId1, userId2]);
       return result.rows;
     } catch (err) {
-      console.error('Error fetching conversation:', err);
+      console.error('Error finding conversation:', err);
       throw err;
     }
   }

@@ -4,6 +4,7 @@ const cors = require('cors');
 const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
 const http = require('http');
+const path = require('path');
 require('dotenv').config();
 
 // 引入路由
@@ -11,6 +12,7 @@ const authRoutes = require('./routes/auth');
 const userRoutes = require('./routes/users');
 const messageRoutes = require('./routes/messages');
 const friendRoutes = require('./routes/friends');
+const uploadRoutes = require('./routes/upload');
 
 // 引入 WebSocket 配置
 const { initializeWebSocket } = require('./config/websocket');
@@ -26,15 +28,20 @@ const server = http.createServer(app);
 initializeWebSocket(server);
 
 // 中间件
-app.use(helmet()); // 安全头部
-app.use(cors()); // 允许跨域请求
-app.use(express.json()); // 解析 JSON 请求体
-app.use(express.urlencoded({ extended: true })); // 解析 URL 编码的请求体
+app.use(helmet({
+  crossOriginResourcePolicy: { policy: "cross-origin" }
+}));
+app.use(cors());
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
 
-// 速率限制 (可选)
+// 静态文件服务 - 提供上传的文件访问
+app.use('/uploads', express.static(path.join(__dirname, '../uploads')));
+
+// 速率限制
 const limiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 分钟
-  max: 100 // 限制每个 IP 15 分钟内最多 100 个请求
+  windowMs: 15 * 60 * 1000,
+  max: 100
 });
 app.use(limiter);
 
@@ -43,6 +50,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/messages', messageRoutes);
 app.use('/api/friends', friendRoutes);
+app.use('/api/upload', uploadRoutes);
 
 // 健康检查端点
 app.get('/health', (req, res) => {
@@ -54,7 +62,7 @@ app.use('*', (req, res) => {
   res.status(404).json({ message: 'Route not found.' });
 });
 
-// 错误处理中间件 (最后)
+// 错误处理中间件
 app.use((err, req, res, next) => {
   console.error(err.stack);
   res.status(500).json({ message: 'Something went wrong!' });
@@ -66,4 +74,4 @@ server.listen(PORT, () => {
   console.log(`Health check endpoint: http://localhost:${PORT}/health`);
 });
 
-module.exports = server; // 导出 server 实例，供测试或外部使用
+module.exports = server;

@@ -3,8 +3,8 @@ const express = require('express');
 const router = express.Router();
 const { authenticateToken } = require('../middleware/auth');
 const Friend = require('../models/Friend');
+const { notifyFriendRequest, notifyFriendRequestAccepted, notifyFriendDeleted } = require('../config/websocket');
 
-// 添加好友 (发送好友请求)
 router.post('/request', authenticateToken, async (req, res) => {
   console.log('=== Send Friend Request ===');
   console.log('User ID:', req.user.userId);
@@ -29,6 +29,12 @@ router.post('/request', authenticateToken, async (req, res) => {
 
     const result = await Friend.addFriend(req.user.userId, friendId, note || '');
     console.log('Friend request sent successfully:', result);
+    
+    const User = require('../models/User');
+    const requester = await User.findById(req.user.userId);
+    
+    notifyFriendRequest(friendId, req.user.userId, requester.username, note || '');
+    
     res.status(201).json({ message: 'Friend request sent.', request: result });
   } catch (err) {
     console.error('Error sending friend request:', err);
@@ -36,7 +42,6 @@ router.post('/request', authenticateToken, async (req, res) => {
   }
 });
 
-// 获取好友列表
 router.get('/', authenticateToken, async (req, res) => {
   console.log('=== Get Friends List ===');
   console.log('User ID:', req.user.userId);
@@ -51,7 +56,6 @@ router.get('/', authenticateToken, async (req, res) => {
   }
 });
 
-// 获取待处理的好友请求
 router.get('/requests', authenticateToken, async (req, res) => {
   console.log('=== Get Friend Requests ===');
   console.log('User ID:', req.user.userId);
@@ -66,7 +70,6 @@ router.get('/requests', authenticateToken, async (req, res) => {
   }
 });
 
-// 接受好友请求
 router.post('/accept', authenticateToken, async (req, res) => {
   console.log('=== Accept Friend Request ===');
   console.log('User ID:', req.user.userId);
@@ -79,6 +82,12 @@ router.post('/accept', authenticateToken, async (req, res) => {
     if (!result) {
       return res.status(400).json({ message: 'Friend request not found or already accepted.' });
     }
+    
+    const User = require('../models/User');
+    const accepter = await User.findById(req.user.userId);
+    
+    notifyFriendRequestAccepted(requesterId, req.user.userId, accepter.username);
+    
     res.json({ message: 'Friend request accepted.', request: result });
   } catch (err) {
     console.error('Error accepting friend request:', err);
@@ -86,7 +95,6 @@ router.post('/accept', authenticateToken, async (req, res) => {
   }
 });
 
-// 拒绝好友请求
 router.post('/reject', authenticateToken, async (req, res) => {
   const { requesterId } = req.body;
   try {
@@ -101,7 +109,6 @@ router.post('/reject', authenticateToken, async (req, res) => {
   }
 });
 
-// 搜索用户 (用于添加好友)
 router.get('/search', authenticateToken, async (req, res) => {
   console.log('=== Search Users Route Hit ===');
   console.log('Incoming request query:', req.query);
@@ -132,7 +139,6 @@ router.get('/search', authenticateToken, async (req, res) => {
   }
 });
 
-// 获取好友详细信息
 router.get('/:friendId', authenticateToken, async (req, res) => {
   const { friendId } = req.params;
   try {
@@ -147,7 +153,6 @@ router.get('/:friendId', authenticateToken, async (req, res) => {
   }
 });
 
-// 删除好友
 router.delete('/:friendId', authenticateToken, async (req, res) => {
   console.log('=== Delete Friend ===');
   console.log('User ID:', req.user.userId);
@@ -159,6 +164,9 @@ router.delete('/:friendId', authenticateToken, async (req, res) => {
     if (!deleted) {
       return res.status(404).json({ message: 'Friend relationship not found.' });
     }
+    
+    notifyFriendDeleted(parseInt(friendId), req.user.userId);
+    
     res.json({ message: 'Friend deleted successfully.' });
   } catch (err) {
     console.error('Error deleting friend:', err);
@@ -166,7 +174,6 @@ router.delete('/:friendId', authenticateToken, async (req, res) => {
   }
 });
 
-// 修改好友备注
 router.put('/:friendId/note', authenticateToken, async (req, res) => {
   const { friendId } = req.params;
   const { note } = req.body;
