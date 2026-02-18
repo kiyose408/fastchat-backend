@@ -58,6 +58,9 @@ function initializeWebSocket(server) {
               case 'mark_read':
                 await handleMarkRead(data, userId);
                 break;
+              case 'recall_message':
+                await handleRecallMessage(data, userId);
+                break;
               case 'ping':
                 ws.send(JSON.stringify({ type: 'pong' }));
                 break;
@@ -293,6 +296,84 @@ async function handleMarkRead(data, recipientId) {
     }
   } catch (err) {
     console.error('Error marking messages as read:', err);
+  }
+}
+
+async function handleRecallMessage(data, senderId) {
+  const { messageId, recipientId } = data;
+
+  if (!messageId) {
+    console.error('Missing messageId in recall_message.');
+    return;
+  }
+
+  try {
+    const checkResult = await pool.query(`
+      SELECT sender_id, recipient_id FROM messages WHERE id = $1
+    `, [messageId]);
+
+    if (checkResult.rows.length === 0) {
+      console.error('Message not found for recall.');
+      const senderWs = clients.get(senderId);
+      if (senderWs && senderWs.readyState === WebSocket.OPEN) {
+        senderWs.send(JSON.stringify({
+          type: 'error',
+          message: 'Message not found.'
+        }));
+      }
+      return;
+    }
+
+    const message = checkResult.rows[0];
+    if (message.sender_id !== senderId) {
+      console.error('User is not the sender of this message.');
+      const senderWs = clients.get(senderId);
+      if (senderWs && senderWs.readyState === WebSocket.OPEN) {
+        senderWs.send(JSON.stringify({
+          type: 'error',
+          message: 'You can only recall your own messages.'
+        }));
+      }
+      return;
+    }
+
+    const result = await pool.query(`
+      UPDATE messages 
+      SET is_recalled = true, recalled_at = NOW()
+      WHERE id = $1 AND sender_id = $2
+      RETURNING id
+    `, [messageId, senderId]);
+
+    if (result.rows.length > 0) {
+      console.log(`Message ${messageId} recalled by user ${senderId}`);
+
+      const senderWs = clients.get(senderId);
+      if (senderWs && senderWs.readyState === WebSocket.OPEN) {
+        senderWs.send(JSON.stringify({
+          type: 'message_recalled',
+          messageId: messageId
+        }));
+      }
+
+      const otherUserId = message.recipient_id;
+      const otherWs = clients.get(otherUserId);
+      if (otherWs && otherWs.readyState === WebSocket.OPEN) {
+        otherWs.send(JSON.stringify({
+          type: 'message_recalled',
+          messageId: messageId
+        }));
+        console.log(`Recall notification sent to user ${otherUserId}`);
+      }
+    }
+  } catch (err) {
+    console.error('Error recalling message:', err);
+    const senderWs = clients.get(senderId);
+    if (senderWs && senderWs.readyState === WebSocket.OPEN) {
+      senderWs.send(JSON.stringify({
+        type: 'error',
+        message: 'Failed to recall message.'
+      }));
+    }
   }
 }
 
