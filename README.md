@@ -1,41 +1,43 @@
-
 # FastChat Backend
 
-一个基于 Node.js、Express、WebSocket 和 PostgreSQL 的实时聊天应用后端。
+基于 Node.js、Express、WebSocket 和 PostgreSQL 的实时聊天应用后端服务。
 
-## 🚀 特性
+## 特性
 
-- **用户认证**: 使用 JWT (JSON Web Tokens) 实现安全的用户登录和注册。
-- **实时通信**: 通过 WebSocket 实现实时消息传递。
-- **好友系统**: 支持添加、接受好友请求和管理好友列表。
-- **消息管理**: 支持发送文本消息和获取聊天记录。
-- **安全**: 包含基本的安全头、速率限制和输入验证。
-- **可扩展**: 清晰的项目结构，易于扩展和维护。
+- **用户认证**: JWT (JSON Web Tokens) 安全登录注册
+- **实时通信**: WebSocket 实时消息传递
+- **好友系统**: 搜索、添加、删除好友，修改备注
+- **消息管理**: 文本/图片/文件消息，已读状态，消息撤回
+- **文件上传**: 头像、图片、文件上传支持
+- **消息搜索**: 全文搜索历史消息
+- **在线状态**: 用户在线状态实时广播
 
-## 🛠️ 技术栈
+## 技术栈
 
-- **后端框架**: [Node.js](https://nodejs.org/) + [Express.js](https://expressjs.com/)
-- **实时通信**: [WebSocket (ws)](https://www.npmjs.com/package/ws)
-- **数据库**: [PostgreSQL](https://www.postgresql.org/)
-- **身份验证**: [JWT (jsonwebtoken)](https://www.npmjs.com/package/jsonwebtoken)
-- **密码加密**: [bcryptjs](https://www.npmjs.com/package/bcryptjs)
-- **输入验证**: [express-validator](https://www.npmjs.com/package/express-validator)
-- **安全**: [Helmet](https://www.npmjs.com/package/helmet), [express-rate-limit](https://www.npmjs.com/package/express-rate-limit)
-- **环境变量**: [dotenv](https://www.npmjs.com/package/dotenv)
-- **开发工具**: [Nodemon](https://www.npmjs.com/package/nodemon) (开发时使用)
+| 技术 | 说明 |
+|------|------|
+| Node.js | 运行环境 |
+| Express.js | Web 框架 |
+| WebSocket (ws) | 实时通信 |
+| PostgreSQL | 数据库 |
+| JWT | 身份认证 |
+| bcryptjs | 密码加密 |
+| multer | 文件上传 |
 
-## 📁 项目结构
+## 项目结构
 
-```text
+```
 fastchat-backend/
-├── package.json          # 项目元数据和依赖
-├── .env                  # 环境变量 (请勿提交到 Git)
-├── .gitignore            # Git 忽略文件列表
-├── README.md             # 本文档
+├── package.json          # 项目配置
+├── .env                  # 环境变量
+├── init.sql              # 数据库初始化
+├── uploads/              # 上传文件目录
+│   └── avatars/          # 头像存储
 ├── src/
+│   ├── server.js         # 应用入口
 │   ├── config/
-│   │   ├── db.js         # 数据库连接配置
-│   │   └── websocket.js  # WebSocket 服务器配置
+│   │   ├── db.js         # 数据库配置
+│   │   └── websocket.js  # WebSocket 配置
 │   ├── middleware/
 │   │   └── auth.js       # JWT 认证中间件
 │   ├── models/
@@ -43,186 +45,184 @@ fastchat-backend/
 │   │   ├── Message.js    # 消息模型
 │   │   └── Friend.js     # 好友模型
 │   ├── routes/
-│   │   ├── auth.js       # 认证路由 (登录/注册)
-│   │   ├── users.js      # 用户相关路由
-│   │   ├── messages.js   # 消息相关路由
-│   │   └── friends.js    # 好友相关路由
-│   ├── utils/
-│   │   └── helpers.js    # 工具函数 (如密码加密)
-│   └── server.js         # 应用程序入口点
-└── init.sql              # 数据库初始化脚本
+│   │   ├── auth.js       # 认证路由
+│   │   ├── users.js      # 用户路由
+│   │   ├── messages.js   # 消息路由
+│   │   ├── friends.js    # 好友路由
+│   │   └── upload.js     # 上传路由
+│   └── utils/
+│       └── helpers.js    # 工具函数
+└── migrate-avatar.js     # 头像字段迁移脚本
 ```
 
-## 📦 安装
+## 安装部署
 
-### 1. 克隆仓库
-
-```bash
-git clone <你的仓库 URL>
-cd fastchat-backend
-```
-
-### 2. 安装依赖
+### 1. 安装依赖
 
 ```bash
 npm install
 ```
 
-### 3. 配置环境变量
+### 2. 配置环境变量
 
-创建一个 `.env` 文件在项目根目录，并填入以下配置：
+创建 `.env` 文件：
 
 ```env
-# 服务器端口
 PORT=3000
-
-# 数据库配置
-DB_TYPE=postgres
 DB_HOST=localhost
 DB_PORT=5432
-DB_NAME=fastchat_db
-DB_USER=fastchat_user
-DB_PASSWORD=your_secure_password
-
-# JWT 密钥 (需要足够复杂，生产环境请使用强密钥)
-JWT_SECRET=your_super_secret_jwt_key_here_change_this_for_production
+DB_USER=postgres
+DB_PASSWORD=your_password
+DB_NAME=fastchat
+JWT_SECRET=your_jwt_secret_key
 ```
 
-> ⚠️ **重要:** `.env` 文件不应提交到 Git 仓库。它已被 `.gitignore` 忽略。
-
-### 4. 初始化数据库
-
-#### 使用 `init.sql` 脚本:
-
-1.  确保你已安装并运行 PostgreSQL。
-2.  在 PostgreSQL 中创建数据库 `fastchat_db`。
-3.  使用 `psql` 命令行工具或其他 GUI 工具 (如 pgAdmin) 执行 `init.sql` 脚本。
-
-    ```bash
-    psql -U your_postgres_user -d fastchat_db -f init.sql
-    ```
-
-#### 或者使用 ORM (如 Sequelize/Prisma):
-
-如果你计划使用 ORM，可以配置相应的迁移脚本。
-
-## ▶️ 运行
-
-### 开发模式
-
-使用 `nodemon` 自动重启服务：
+### 3. 初始化数据库
 
 ```bash
+# 创建数据库
+psql -U postgres -c "CREATE DATABASE fastchat;"
+
+# 初始化数据表
+psql -U postgres -d fastchat -f init.sql
+```
+
+### 4. 启动服务
+
+```bash
+# 开发模式
 npm run dev
+
+# 生产模式
+npm start
 ```
 
-### 生产模式
+## API 接口
 
-启动服务器 (需要先安装 `pm2`):
+### 认证接口 `/api/auth`
 
-```bash
-# 全局安装 pm2
-sudo npm install -g pm2
+| 方法 | 路径 | 说明 |
+|------|------|------|
+| POST | /register | 用户注册 |
+| POST | /login | 用户登录 |
 
-# 启动应用
-pm2 start src/server.js --name "fastchat-server"
+### 用户接口 `/api/users`
 
-# 设置开机自启
-pm2 startup
-pm2 save
-```
+| 方法 | 路径 | 说明 |
+|------|------|------|
+| GET | /me | 获取当前用户信息 |
+| GET | / | 获取用户列表 |
 
-## 🔒 API 端点
+### 好友接口 `/api/friends`
 
-### 认证
+| 方法 | 路径 | 说明 |
+|------|------|------|
+| GET | / | 获取好友列表 |
+| GET | /requests | 获取好友请求 |
+| GET | /search?q=xxx | 搜索用户 |
+| GET | /:friendId | 获取好友详情 |
+| POST | /request | 发送好友请求 |
+| POST | /accept | 接受好友请求 |
+| POST | /reject | 拒绝好友请求 |
+| DELETE | /:friendId | 删除好友 |
+| PUT | /:friendId/note | 修改好友备注 |
 
-| 方法 | 路径           | 描述           |
-| :--- | :------------- | :------------- |
-| POST | `/api/auth/register` | 用户注册       |
-| POST | `/api/auth/login`    | 用户登录       |
+### 消息接口 `/api/messages`
 
-### 用户
+| 方法 | 路径 | 说明 |
+|------|------|------|
+| GET | / | 获取所有消息 |
+| GET | /conversation/:id | 获取对话记录 |
+| GET | /unread-count | 获取未读消息数 |
+| GET | /search?q=xxx | 搜索消息 |
+| POST | /send | 发送消息 |
+| POST | /mark-read | 标记已读 |
 
-| 方法 | 路径           | 描述               |
-| :--- | :------------- | :----------------- |
-| GET  | `/api/users/me`  | 获取当前用户信息   |
-| GET  | `/api/users`     | 获取用户列表 (示例) |
+### 上传接口 `/api/upload`
 
-### 消息
+| 方法 | 路径 | 说明 | 限制 |
+|------|------|------|------|
+| POST | /avatar | 上传头像 | 5MB, 图片格式 |
+| POST | /image | 上传图片 | 10MB |
+| POST | /file | 上传文件 | 10MB |
 
-| 方法 | 路径                        | 描述                         |
-| :--- | :-------------------------- | :--------------------------- |
-| GET  | `/api/messages`             | 获取用户的所有消息           |
-| GET  | `/api/messages/conversation/:recipientId` | 获取与特定用户的对话记录 |
+## WebSocket 消息类型
 
-### 好友
+### 客户端 → 服务器
 
-| 方法 | 路径                    | 描述                   |
-| :--- | :---------------------- | :--------------------- |
-| POST | `/api/friends/request`  | 发送好友请求           |
-| GET  | `/api/friends`          | 获取好友列表           |
-| GET  | `/api/friends/requests` | 获取待处理的好友请求   |
-| POST | `/api/friends/accept`   | 接受好友请求           |
+| 类型 | 说明 |
+|------|------|
+| send_message | 发送文本消息 |
+| send_file | 发送文件消息 |
+| mark_read | 标记消息已读 |
+| recall_message | 撤回消息 |
+| ping | 心跳检测 |
 
-## 🧪 测试
+### 服务器 → 客户端
 
-目前项目未包含测试用例。建议使用 `Jest` 或 `Mocha` 等测试框架添加单元测试和集成测试。
+| 类型 | 说明 |
+|------|------|
+| connected | 连接成功 |
+| new_message | 收到新消息 |
+| message_sent | 消息发送成功 |
+| message_recalled | 消息撤回通知 |
+| messages_read | 已读回执 |
+| friend_request | 好友请求通知 |
+| friend_request_accepted | 好友请求被接受 |
+| friend_deleted | 被好友删除 |
+| user_status | 用户状态变化 |
 
-## 📝 日志
+## 数据库设计
 
-应用会输出日志到终端。在生产环境中，建议配置日志记录工具 (如 Winston) 来集中管理日志。
+### users 表
 
-## 🛡️ 安全注意事项
+| 字段 | 类型 | 说明 |
+|------|------|------|
+| id | SERIAL | 主键 |
+| username | VARCHAR(50) | 用户名(唯一) |
+| email | VARCHAR(100) | 邮箱(唯一) |
+| password_hash | TEXT | 密码哈希 |
+| avatar_url | TEXT | 头像URL |
+| is_online | BOOLEAN | 在线状态 |
+| last_seen | TIMESTAMP | 最后在线时间 |
+| created_at | TIMESTAMP | 创建时间 |
 
-- **环境变量:** 确保 `.env` 文件不被提交到版本控制系统。
-- **JWT 密钥:** 生产环境中使用强、随机的密钥。
-- **输入验证:** 所有 API 端点都包含输入验证。
-- **速率限制:** 默认启用了速率限制以防止滥用。
-- **安全头:** 使用 Helmet 添加了基本的安全 HTTP 头。
+### friends 表
 
-## 📁 数据库设计 (init.sql)
+| 字段 | 类型 | 说明 |
+|------|------|------|
+| id | SERIAL | 主键 |
+| user_id | INTEGER | 用户ID |
+| friend_id | INTEGER | 好友ID |
+| status | VARCHAR(20) | 状态 |
+| note | TEXT | 好友备注 |
+| created_at | TIMESTAMP | 创建时间 |
 
-### `users` 表
+### messages 表
 
-| 字段名         | 类型         | 描述             |
-| :------------- | :----------- | :--------------- |
-| id             | SERIAL       | 主键             |
-| username       | VARCHAR(50)  | 用户名 (唯一)    |
-| email          | VARCHAR(100) | 邮箱 (唯一)      |
-| password_hash  | TEXT         | 密码哈希         |
-| created_at     | TIMESTAMP    | 创建时间         |
+| 字段 | 类型 | 说明 |
+|------|------|------|
+| id | SERIAL | 主键 |
+| sender_id | INTEGER | 发送者ID |
+| recipient_id | INTEGER | 接收者ID |
+| content | TEXT | 消息内容 |
+| message_type | VARCHAR(20) | 消息类型 |
+| file_url | TEXT | 文件URL |
+| file_name | VARCHAR(255) | 文件名 |
+| is_read | BOOLEAN | 已读状态 |
+| read_at | TIMESTAMP | 已读时间 |
+| is_recalled | BOOLEAN | 是否撤回 |
+| recalled_at | TIMESTAMP | 撤回时间 |
+| created_at | TIMESTAMP | 创建时间 |
 
-### `messages` 表
+## 安全注意事项
 
-| 字段名         | 类型         | 描述                 |
-| :------------- | :----------- | :------------------- |
-| id             | SERIAL       | 主键                 |
-| sender_id      | INTEGER      | 发送者 ID (外键)     |
-| recipient_id   | INTEGER      | 接收者 ID (外键)     |
-| content        | TEXT         | 消息内容             |
-| created_at     | TIMESTAMP    | 创建时间             |
+- `.env` 文件不要提交到版本控制
+- 生产环境使用强随机 JWT 密钥
+- 所有 API 端点包含输入验证
+- 启用速率限制防止滥用
+- 使用 Helmet 添加安全 HTTP 头
 
-### `friends` 表
+## 许可证
 
-| 字段名         | 类型         | 描述                     |
-| :------------- | :----------- | :----------------------- |
-| id             | SERIAL       | 主键                     |
-| user_id        | INTEGER      | 用户 ID (外键)           |
-| friend_id      | INTEGER      | 好友 ID (外键)           |
-| status         | VARCHAR(20)  | 状态 ('pending', 'accepted') |
-| created_at     | TIMESTAMP    | 创建时间                 |
-
-## 🔄 部署到 Ubuntu 服务器
-
-1.  在 Ubuntu 服务器上安装 Git 和 Node.js。
-2.  克隆代码仓库。
-3.  安装依赖 (`npm install`)。
-4.  配置 `.env` 文件 (服务器特定配置)。
-5.  初始化数据库 (运行 `init.sql`)。
-6.  启动应用 (使用 `pm2` 或其他进程管理器)。
-7.  配置防火墙允许端口访问。
-
-## 🤝 贡献
-
-欢迎提出 Issues 和 Pull Requests 来改进此项目。
-
+MIT License
