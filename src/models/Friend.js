@@ -19,7 +19,7 @@ class Friend {
 
   static async getFriends(userId) {
     const query = `
-      SELECT f.friend_id, u.username, u.email, u.is_online, u.last_seen
+      SELECT f.friend_id, u.username, u.email, u.is_online, u.last_seen, u.avatar_url
       FROM friends f
       JOIN users u ON f.friend_id = u.id
       WHERE f.user_id = $1 AND f.status = 'accepted'
@@ -35,7 +35,7 @@ class Friend {
 
   static async getPendingRequests(userId) {
     const query = `
-      SELECT f.user_id, f.note, u.username, u.email
+      SELECT f.user_id, f.note, u.username, u.email, u.avatar_url
       FROM friends f
       JOIN users u ON f.user_id = u.id
       WHERE f.friend_id = $1 AND f.status = 'pending'
@@ -165,7 +165,7 @@ class Friend {
   
   static async getFriendInfo(userId, friendId) {
     const query = `
-      SELECT f.friend_id, f.note, u.username, u.email, u.is_online, u.last_seen, u.created_at
+      SELECT f.friend_id, f.note, u.username, u.email, u.is_online, u.last_seen, u.created_at, u.avatar_url
       FROM friends f
       JOIN users u ON f.friend_id = u.id
       WHERE f.user_id = $1 AND f.friend_id = $2 AND f.status = 'accepted'

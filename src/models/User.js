@@ -24,7 +24,7 @@ class User {
     const query = 'SELECT * FROM users WHERE username = $1';
     try {
       const result = await pool.query(query, [username]);
-      return result.rows[0]; // 返回第一个匹配的用户
+      return result.rows[0];
     } catch (err) {
       console.error('Error finding user by username:', err);
       throw err;
@@ -35,7 +35,7 @@ class User {
     const query = 'SELECT * FROM users WHERE email = $1';
     try {
       const result = await pool.query(query, [email]);
-      return result.rows[0]; // 返回第一个匹配的用户
+      return result.rows[0];
     } catch (err) {
       console.error('Error finding user by email:', err);
       throw err;
@@ -43,10 +43,10 @@ class User {
   }
 
   static async findById(id) {
-    const query = 'SELECT id, username, email FROM users WHERE id = $1';
+    const query = 'SELECT id, username, email, avatar_url FROM users WHERE id = $1';
     try {
       const result = await pool.query(query, [id]);
-      return result.rows[0]; // 返回第一个匹配的用户
+      return result.rows[0];
     } catch (err) {
       console.error('Error finding user by id:', err);
       throw err;
@@ -59,7 +59,7 @@ class User {
 
   static async search(query) {
     const searchQuery = `
-      SELECT id, username, email FROM users 
+      SELECT id, username, email, avatar_url FROM users 
       WHERE username ILIKE $1 OR email ILIKE $1
       LIMIT 10
     `;
@@ -68,6 +68,21 @@ class User {
       return result.rows;
     } catch (err) {
       console.error('Error searching users:', err);
+      throw err;
+    }
+  }
+
+  static async updateAvatar(userId, avatarUrl) {
+    const query = `
+      UPDATE users SET avatar_url = $1
+      WHERE id = $2
+      RETURNING id, username, email, avatar_url
+    `;
+    try {
+      const result = await pool.query(query, [avatarUrl, userId]);
+      return result.rows[0];
+    } catch (err) {
+      console.error('Error updating avatar:', err);
       throw err;
     }
   }
