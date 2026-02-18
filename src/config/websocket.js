@@ -30,8 +30,12 @@ function initializeWebSocket(server) {
         }
         
         clients.set(userId, ws);
-
         ws.userId = userId;
+
+        await pool.query('UPDATE users SET is_online = true WHERE id = $1', [userId]);
+        console.log(`User ${userId} is now online`);
+        
+        await broadcastOnlineStatusToFriends(userId, true);
 
         ws.send(JSON.stringify({
           type: 'connected',
@@ -69,10 +73,13 @@ function initializeWebSocket(server) {
           }
         });
 
-        ws.on('close', () => {
+        ws.on('close', async () => {
           console.log(`WebSocket connection closed for user ID: ${userId}`);
           if (clients.get(userId) === ws) {
             clients.delete(userId);
+            await pool.query('UPDATE users SET is_online = false, last_seen = NOW() WHERE id = $1', [userId]);
+            console.log(`User ${userId} is now offline`);
+            await broadcastOnlineStatusToFriends(userId, false);
           }
         });
 
@@ -97,6 +104,36 @@ function initializeWebSocket(server) {
       ws.close();
     }
   });
+}
+
+async function broadcastOnlineStatusToFriends(userId, isOnline) {
+  try {
+    const friendsResult = await pool.query(`
+      SELECT DISTINCT 
+        CASE 
+          WHEN user_id = $1 THEN friend_id 
+          ELSE user_id 
+        END as friend_id
+      FROM friends 
+      WHERE (user_id = $1 OR friend_id = $1) AND status = 'accepted'
+    `, [userId]);
+    
+    const friends = friendsResult.rows;
+    
+    for (const friend of friends) {
+      const friendWs = clients.get(friend.friend_id);
+      if (friendWs && friendWs.readyState === WebSocket.OPEN) {
+        friendWs.send(JSON.stringify({
+          type: 'user_status',
+          userId: userId,
+          isOnline: isOnline
+        }));
+        console.log(`Notified user ${friend.friend_id} about user ${userId}'s status change`);
+      }
+    }
+  } catch (err) {
+    console.error('Error broadcasting online status:', err);
+  }
 }
 
 async function handleMessage(data, senderId) {
