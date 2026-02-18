@@ -6,7 +6,7 @@ class Message {
     const query = `
       INSERT INTO messages (sender_id, recipient_id, content, message_type, file_url, file_name, created_at)
       VALUES ($1, $2, $3, $4, $5, $6, NOW())
-      RETURNING id, sender_id, recipient_id, content, message_type, file_url, file_name, created_at
+      RETURNING id, sender_id, recipient_id, content, message_type, file_url, file_name, is_read, created_at
     `;
     try {
       const result = await pool.query(query, [senderId, recipientId, content, messageType, fileUrl, fileName]);
@@ -20,7 +20,7 @@ class Message {
   static async findByUserId(userId) {
     const query = `
       SELECT DISTINCT ON (LEAST(sender_id, recipient_id), GREATEST(sender_id, recipient_id))
-        id, sender_id, recipient_id, content, message_type, file_url, file_name, created_at
+        id, sender_id, recipient_id, content, message_type, file_url, file_name, is_read, read_at, created_at
       FROM messages
       WHERE sender_id = $1 OR recipient_id = $1
       ORDER BY LEAST(sender_id, recipient_id), GREATEST(sender_id, recipient_id), created_at DESC
@@ -36,7 +36,7 @@ class Message {
 
   static async findConversation(userId1, userId2) {
     const query = `
-      SELECT id, sender_id, recipient_id, content, message_type, file_url, file_name, created_at
+      SELECT id, sender_id, recipient_id, content, message_type, file_url, file_name, is_read, read_at, created_at
       FROM messages
       WHERE (sender_id = $1 AND recipient_id = $2)
          OR (sender_id = $2 AND recipient_id = $1)

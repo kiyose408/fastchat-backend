@@ -55,6 +55,9 @@ function initializeWebSocket(server) {
               case 'send_file':
                 await handleFileMessage(data, userId);
                 break;
+              case 'mark_read':
+                await handleMarkRead(data, userId);
+                break;
               case 'ping':
                 ws.send(JSON.stringify({ type: 'pong' }));
                 break;
@@ -155,7 +158,7 @@ async function handleMessage(data, senderId) {
     const insertQuery = `
       INSERT INTO messages (sender_id, recipient_id, content, message_type, created_at)
       VALUES ($1, $2, $3, 'text', NOW())
-      RETURNING id, sender_id, recipient_id, content, message_type, created_at
+      RETURNING id, sender_id, recipient_id, content, message_type, is_read, created_at
     `;
     const result = await pool.query(insertQuery, [senderId, recipientId, content]);
     const message = result.rows[0];
@@ -216,7 +219,7 @@ async function handleFileMessage(data, senderId) {
     const insertQuery = `
       INSERT INTO messages (sender_id, recipient_id, content, message_type, file_url, file_name, created_at)
       VALUES ($1, $2, $3, $4, $5, $6, NOW())
-      RETURNING id, sender_id, recipient_id, content, message_type, file_url, file_name, created_at
+      RETURNING id, sender_id, recipient_id, content, message_type, file_url, file_name, is_read, created_at
     `;
     const result = await pool.query(insertQuery, [senderId, recipientId, fileName || '', messageType || 'file', fileUrl, fileName]);
     const message = result.rows[0];
@@ -255,6 +258,41 @@ async function handleFileMessage(data, senderId) {
         message: 'Failed to send file message.'
       }));
     }
+  }
+}
+
+async function handleMarkRead(data, recipientId) {
+  const { senderId } = data;
+
+  if (!senderId) {
+    console.error('Missing senderId in mark_read.');
+    return;
+  }
+
+  try {
+    const result = await pool.query(`
+      UPDATE messages 
+      SET is_read = true, read_at = NOW()
+      WHERE sender_id = $1 AND recipient_id = $2 AND is_read = false
+      RETURNING id
+    `, [senderId, recipientId]);
+
+    const updatedCount = result.rows.length;
+    console.log(`Marked ${updatedCount} messages as read from ${senderId} to ${recipientId}`);
+
+    if (updatedCount > 0) {
+      const senderWs = clients.get(senderId);
+      if (senderWs && senderWs.readyState === WebSocket.OPEN) {
+        senderWs.send(JSON.stringify({
+          type: 'messages_read',
+          recipientId: recipientId,
+          readAt: new Date().toISOString()
+        }));
+        console.log(`Notified sender ${senderId} that messages were read`);
+      }
+    }
+  } catch (err) {
+    console.error('Error marking messages as read:', err);
   }
 }
 

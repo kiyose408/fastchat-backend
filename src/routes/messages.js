@@ -3,6 +3,7 @@ const express = require('express');
 const router = express.Router();
 const { authenticateToken } = require('../middleware/auth');
 const Message = require('../models/Message');
+const pool = require('../config/db');
 
 // 获取用户的所有消息 (最近的对话)
 router.get('/', authenticateToken, async (req, res) => {
@@ -43,6 +44,66 @@ router.post('/send', authenticateToken, async (req, res) => {
     });
   } catch (err) {
     console.error('Error sending message:', err);
+    res.status(500).json({ message: 'Internal server error.' });
+  }
+});
+
+// 标记消息已读
+router.post('/mark-read', authenticateToken, async (req, res) => {
+  const { senderId } = req.body;
+  const recipientId = req.user.userId;
+  
+  console.log('=== Mark Messages Read ===');
+  console.log('Recipient ID:', recipientId);
+  console.log('Sender ID:', senderId);
+  
+  if (!senderId) {
+    return res.status(400).json({ message: 'Sender ID is required.' });
+  }
+  
+  try {
+    const result = await pool.query(`
+      UPDATE messages 
+      SET is_read = true, read_at = NOW()
+      WHERE sender_id = $1 AND recipient_id = $2 AND is_read = false
+      RETURNING id
+    `, [senderId, recipientId]);
+    
+    const updatedCount = result.rows.length;
+    console.log(`Marked ${updatedCount} messages as read`);
+    
+    res.json({
+      message: 'Messages marked as read.',
+      updatedCount: updatedCount,
+      senderId: senderId
+    });
+  } catch (err) {
+    console.error('Error marking messages as read:', err);
+    res.status(500).json({ message: 'Internal server error.' });
+  }
+});
+
+// 获取未读消息数量
+router.get('/unread-count', authenticateToken, async (req, res) => {
+  try {
+    const result = await pool.query(`
+      SELECT sender_id, COUNT(*) as count
+      FROM messages
+      WHERE recipient_id = $1 AND is_read = false
+      GROUP BY sender_id
+    `, [req.user.userId]);
+    
+    const unreadCounts = {};
+    result.rows.forEach(row => {
+      unreadCounts[row.sender_id] = parseInt(row.count);
+    });
+    
+    res.json({
+      totalUnread: result.rows.reduce((sum, row) => sum + parseInt(row.count), 0),
+      bySender: unreadCounts
+    });
+  } catch (err) {
+    console.error('Error fetching unread count:', err);
     res.status(500).json({ message: 'Internal server error.' });
   }
 });
