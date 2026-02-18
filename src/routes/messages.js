@@ -108,4 +108,61 @@ router.get('/unread-count', authenticateToken, async (req, res) => {
   }
 });
 
+// 搜索消息
+router.get('/search', authenticateToken, async (req, res) => {
+  const { q } = req.query;
+  const userId = req.user.userId;
+  
+  console.log('=== Search Messages ===');
+  console.log('User ID:', userId);
+  console.log('Query:', q);
+  
+  if (!q || q.trim().length < 1) {
+    return res.status(400).json({ message: 'Search query is required.' });
+  }
+  
+  try {
+    const result = await pool.query(`
+      SELECT 
+        m.id,
+        m.sender_id,
+        m.recipient_id,
+        m.content,
+        m.message_type,
+        m.file_url,
+        m.file_name,
+        m.is_recalled,
+        m.created_at,
+        CASE 
+          WHEN m.sender_id = $1 THEN m.recipient_id 
+          ELSE m.sender_id 
+        END as friend_id,
+        u.username as friend_username,
+        u.avatar_url as friend_avatar_url
+      FROM messages m
+      JOIN users u ON (
+        CASE 
+          WHEN m.sender_id = $1 THEN m.recipient_id 
+          ELSE m.sender_id 
+        END = u.id
+      )
+      WHERE (m.sender_id = $1 OR m.recipient_id = $1)
+        AND m.content ILIKE $2
+        AND m.is_recalled = false
+      ORDER BY m.created_at DESC
+      LIMIT 50
+    `, [userId, `%${q.trim()}%`]);
+    
+    console.log(`Found ${result.rows.length} messages`);
+    
+    res.json({
+      query: q,
+      results: result.rows
+    });
+  } catch (err) {
+    console.error('Error searching messages:', err);
+    res.status(500).json({ message: 'Internal server error.' });
+  }
+});
+
 module.exports = router;
