@@ -15,7 +15,7 @@ const friendRoutes = require('./routes/friends');
 const uploadRoutes = require('./routes/upload');
 
 // 引入 WebSocket 配置
-const { initializeWebSocket } = require('./config/websocket');
+const { initializeWebSocket } = require('./websocket');
 
 // 创建 Express 应用
 const app = express();

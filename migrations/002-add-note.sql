@@ -1,5 +1,5 @@
--- 迁移脚本：为friends表添加note列
--- 如果note列不存在，则添加
+-- 002-add-note.sql
+-- Add note column to friends table
 
 DO $$
 BEGIN

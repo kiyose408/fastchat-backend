@@ -1,4 +1,4 @@
--- migrate-add-recalled.sql
+-- 003-add-recalled.sql
 -- Add is_recalled column to messages table
 
 ALTER TABLE messages ADD COLUMN IF NOT EXISTS is_recalled BOOLEAN DEFAULT FALSE;

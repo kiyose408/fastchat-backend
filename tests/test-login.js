@@ -9,14 +9,10 @@ async function testLogin() {
         });
         console.log('登录成功:', response.data);
         
-        // 保存 token 用于后续测试
         const token = response.data.token;
         console.log('Token:', token);
         
-        // 测试获取用户信息
         await testGetUserInfo(token);
-        
-        // 测试获取好友列表
         await testGetFriends(token);
         
     } catch (error) {

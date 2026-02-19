@@ -3,7 +3,7 @@ const express = require('express');
 const router = express.Router();
 const { authenticateToken } = require('../middleware/auth');
 const Friend = require('../models/Friend');
-const { notifyFriendRequest, notifyFriendRequestAccepted, notifyFriendDeleted } = require('../config/websocket');
+const { notifyFriendRequest, notifyFriendRequestAccepted, notifyFriendDeleted } = require('../websocket');
 
 router.post('/request', authenticateToken, async (req, res) => {
   console.log('=== Send Friend Request ===');
