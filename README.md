@@ -28,31 +28,39 @@
 
 ```
 fastchat-backend/
-├── package.json          # 项目配置
-├── .env                  # 环境变量
-├── init.sql              # 数据库初始化
-├── uploads/              # 上传文件目录
-│   └── avatars/          # 头像存储
 ├── src/
-│   ├── server.js         # 应用入口
-│   ├── config/
-│   │   ├── db.js         # 数据库配置
-│   │   └── websocket.js  # WebSocket 配置
-│   ├── middleware/
-│   │   └── auth.js       # JWT 认证中间件
-│   ├── models/
-│   │   ├── User.js       # 用户模型
-│   │   ├── Message.js    # 消息模型
-│   │   └── Friend.js     # 好友模型
-│   ├── routes/
-│   │   ├── auth.js       # 认证路由
-│   │   ├── users.js      # 用户路由
-│   │   ├── messages.js   # 消息路由
-│   │   ├── friends.js    # 好友路由
-│   │   └── upload.js     # 上传路由
-│   └── utils/
-│       └── helpers.js    # 工具函数
-└── migrate-avatar.js     # 头像字段迁移脚本
+│   ├── config/              # 配置
+│   │   └── db.js            # 数据库连接池
+│   ├── middleware/          # 中间件
+│   │   └── auth.js          # JWT 认证中间件
+│   ├── models/              # 数据模型
+│   │   ├── User.js          # 用户模型
+│   │   ├── Friend.js        # 好友模型
+│   │   └── Message.js       # 消息模型
+│   ├── routes/              # API 路由
+│   │   ├── auth.js          # 认证路由
+│   │   ├── friends.js       # 好友路由
+│   │   ├── messages.js      # 消息路由
+│   │   └── upload.js        # 上传路由
+│   ├── websocket/           # WebSocket 模块
+│   │   ├── index.js         # 服务器初始化
+│   │   └── handlers.js      # 消息处理器
+│   ├── utils/
+│   │   └── helpers.js       # 工具函数
+│   └── server.js            # 应用入口
+├── migrations/              # 数据库迁移脚本
+│   ├── 001-init.sql
+│   ├── 002-add-note.sql
+│   ├── 003-add-recalled.sql
+│   ├── 004-add-file-fields.sql
+│   ├── 005-user-online-status.sql
+│   └── 006-message-read-status.sql
+├── scripts/                 # 工具脚本
+├── tests/                   # 测试文件
+├── uploads/                 # 上传文件目录
+│   └── avatars/             # 头像存储
+├── .env                     # 环境变量
+└── package.json             # 项目配置
 ```
 
 ## 安装部署
@@ -83,8 +91,13 @@ JWT_SECRET=your_jwt_secret_key
 # 创建数据库
 psql -U postgres -c "CREATE DATABASE fastchat;"
 
-# 初始化数据表
-psql -U postgres -d fastchat -f init.sql
+# 运行迁移脚本
+psql -U postgres -d fastchat -f migrations/001-init.sql
+psql -U postgres -d fastchat -f migrations/002-add-note.sql
+psql -U postgres -d fastchat -f migrations/003-add-recalled.sql
+psql -U postgres -d fastchat -f migrations/004-add-file-fields.sql
+psql -U postgres -d fastchat -f migrations/005-user-online-status.sql
+psql -U postgres -d fastchat -f migrations/006-message-read-status.sql
 ```
 
 ### 4. 启动服务
@@ -105,6 +118,23 @@ npm start
 |------|------|------|
 | POST | /register | 用户注册 |
 | POST | /login | 用户登录 |
+
+**注册请求：**
+```json
+{
+  "username": "string",
+  "email": "string",
+  "password": "string"
+}
+```
+
+**登录请求：**
+```json
+{
+  "username": "string",
+  "password": "string"
+}
+```
 
 ### 用户接口 `/api/users`
 
@@ -171,6 +201,7 @@ npm start
 | friend_request_accepted | 好友请求被接受 |
 | friend_deleted | 被好友删除 |
 | user_status | 用户状态变化 |
+| pong | 心跳响应 |
 
 ## 数据库设计
 
@@ -194,7 +225,7 @@ npm start
 | id | SERIAL | 主键 |
 | user_id | INTEGER | 用户ID |
 | friend_id | INTEGER | 好友ID |
-| status | VARCHAR(20) | 状态 |
+| status | VARCHAR(20) | 状态 (pending/accepted) |
 | note | TEXT | 好友备注 |
 | created_at | TIMESTAMP | 创建时间 |
 
@@ -206,7 +237,7 @@ npm start
 | sender_id | INTEGER | 发送者ID |
 | recipient_id | INTEGER | 接收者ID |
 | content | TEXT | 消息内容 |
-| message_type | VARCHAR(20) | 消息类型 |
+| message_type | VARCHAR(20) | 消息类型 (text/image/file) |
 | file_url | TEXT | 文件URL |
 | file_name | VARCHAR(255) | 文件名 |
 | is_read | BOOLEAN | 已读状态 |
@@ -222,6 +253,30 @@ npm start
 - 所有 API 端点包含输入验证
 - 启用速率限制防止滥用
 - 使用 Helmet 添加安全 HTTP 头
+
+## 开发命令
+
+```bash
+# 安装依赖
+npm install
+
+# 启动开发服务器
+npm run dev
+
+# 启动生产服务器
+npm start
+
+# 创建测试用户
+node scripts/create-test-user.js
+
+# 运行测试
+node tests/test-login.js
+```
+
+## 文档
+
+- [架构说明](docs/ARCHITECTURE.md) - 系统架构设计
+- [API文档](docs/API.md) - 详细API文档
 
 ## 许可证
 
